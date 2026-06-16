@@ -36,6 +36,12 @@
                     <span class="status-indicator"></span>
                     <span id="last-updated-text">Checking...</span>
                 </div>
+                <div class="brightness-container">
+                    <i data-lucide="moon" class="slider-icon"></i>
+                    <input type="range" id="brightness-slider" min="30" max="100" value="100" class="brightness-slider" title="Adjust Brightness">
+                    <i data-lucide="sun" class="slider-icon"></i>
+                    <span id="brightness-value" class="brightness-value">100%</span>
+                </div>
                 <button id="export-csv-btn" class="btn btn-secondary" title="Export Release Notes to CSV">
                     <i data-lucide="download"></i>
                     <span>Export CSV</span>

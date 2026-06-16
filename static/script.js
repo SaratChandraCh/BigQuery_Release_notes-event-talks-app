@@ -7,6 +7,8 @@ document.addEventListener("DOMContentLoaded", () => {
     // DOM Elements
     const feedContainer = document.getElementById("feed-container");
     const loader = document.getElementById("loader");
+    const brightnessSlider = document.getElementById("brightness-slider");
+    const brightnessValue = document.getElementById("brightness-value");
     const exportCsvBtn = document.getElementById("export-csv-btn");
     const refreshBtn = document.getElementById("refresh-btn");
     const refreshIcon = document.getElementById("refresh-icon");
@@ -69,18 +71,39 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    // Render Skeletons during load states for better UX
+    function renderSkeletons() {
+        feedContainer.innerHTML = "";
+        for (let i = 0; i < 3; i++) {
+            const card = document.createElement("div");
+            card.className = "skeleton-card shimmer";
+            card.innerHTML = `
+                <div class="skeleton-header">
+                    <div class="skeleton-badge"></div>
+                    <div class="skeleton-icon"></div>
+                </div>
+                <div class="skeleton-text line-1"></div>
+                <div class="skeleton-text line-2"></div>
+                <div class="skeleton-text line-3"></div>
+                <div class="skeleton-footer">
+                    <div class="skeleton-btn"></div>
+                    <div class="skeleton-btn"></div>
+                </div>
+            `;
+            feedContainer.appendChild(card);
+        }
+    }
+
     // Set Loading UI State
     function setLoadingState(isLoading) {
         if (isLoading) {
-            loader.style.display = "flex";
-            feedContainer.style.display = "none";
+            renderSkeletons();
+            feedContainer.style.display = "flex";
             refreshIcon.classList.add("spinning");
             refreshBtn.disabled = true;
             syncStatusIndicator.classList.add("loading");
             lastUpdatedText.textContent = "Syncing...";
         } else {
-            loader.style.display = "none";
-            feedContainer.style.display = "flex";
             refreshIcon.classList.remove("spinning");
             refreshBtn.disabled = false;
             syncStatusIndicator.classList.remove("loading");
@@ -209,7 +232,8 @@ document.addEventListener("DOMContentLoaded", () => {
                     // Content
                     const content = document.createElement("div");
                     content.className = "update-description";
-                    content.innerHTML = update.description;
+                    const highlightedHtml = highlightSearchTerm(update.description, searchQuery);
+                    content.innerHTML = highlightedHtml;
                     card.appendChild(content);
 
                     // Card Footer (Actions)
@@ -229,6 +253,23 @@ document.addEventListener("DOMContentLoaded", () => {
                         try {
                             await navigator.clipboard.writeText(formattedText);
                             showToast("Copied update to clipboard!");
+                            
+                            // Visual success feedback
+                            copyBtn.classList.add("copied");
+                            copyBtn.innerHTML = `
+                                <i data-lucide="check"></i>
+                                <span>Copied!</span>
+                            `;
+                            lucide.createIcons();
+                            
+                            setTimeout(() => {
+                                copyBtn.classList.remove("copied");
+                                copyBtn.innerHTML = `
+                                    <i data-lucide="copy"></i>
+                                    <span>Copy</span>
+                                `;
+                                lucide.createIcons();
+                            }, 1500);
                         } catch (err) {
                             console.error("Failed to copy update text:", err);
                             showToast("Could not copy. Please select manually.", "error");
@@ -284,9 +325,27 @@ document.addEventListener("DOMContentLoaded", () => {
                 <i data-lucide="search-code"></i>
                 <h4>No updates found</h4>
                 <p>${message}</p>
+                <button id="reset-filters-btn" class="btn btn-secondary btn-sm" style="margin-top: 0.5rem; font-size: 0.8rem; padding: 0.5rem 1rem;">
+                    <i data-lucide="rotate-ccw" style="width:12px; height:12px; margin-right:4px;"></i>
+                    Reset Filters & Search
+                </button>
             </div>
         `;
         lucide.createIcons();
+
+        const resetBtn = document.getElementById("reset-filters-btn");
+        if (resetBtn) {
+            resetBtn.addEventListener("click", () => {
+                searchInput.value = "";
+                searchQuery = "";
+                clearSearchBtn.style.display = "none";
+                currentFilter = "all";
+                filterPills.forEach(p => p.classList.remove("active"));
+                const allPill = document.querySelector('.filter-pill[data-type="all"]');
+                if (allPill) allPill.classList.add("active");
+                renderFeed();
+            });
+        }
     }
 
     // Tweet Composer Modal Handling
@@ -512,9 +571,84 @@ document.addEventListener("DOMContentLoaded", () => {
         showToast("CSV file exported successfully!");
     }
 
-    // Export CSV listener
+    // Brightness Slider Handler
+    function updateBrightness(val) {
+        // Apply brightness filter on body
+        document.body.style.filter = `brightness(${val}%)`;
+        localStorage.setItem("brightness", val);
+        
+        // Update readout label text
+        if (brightnessValue) {
+            brightnessValue.textContent = `${val}%`;
+        }
+        
+        // Dynamic theme switching as a premium touch!
+        // If brightness is set high (e.g., >80%), swap to light theme.
+        // If brightness is set low (e.g., <=80%), swap to dark theme.
+        const isLight = document.body.classList.contains("light-theme");
+        if (val > 80 && !isLight) {
+            document.body.classList.add("light-theme");
+        } else if (val <= 80 && isLight) {
+            document.body.classList.remove("light-theme");
+        }
+    }
+
+    // Initialize Brightness from localStorage
+    function initBrightness() {
+        const savedBrightness = localStorage.getItem("brightness") || "100";
+        brightnessSlider.value = savedBrightness;
+        updateBrightness(savedBrightness);
+    }
+
+    // Safe Search highlighting helper
+    function highlightSearchTerm(html, query) {
+        if (!query) return html;
+        
+        const temp = document.createElement("div");
+        temp.innerHTML = html;
+        
+        const walk = document.createTreeWalker(temp, NodeFilter.SHOW_TEXT, null, false);
+        let node;
+        const nodesToReplace = [];
+        
+        while (node = walk.nextNode()) {
+            const text = node.nodeValue;
+            const index = text.toLowerCase().indexOf(query.toLowerCase());
+            // Make sure we are not highlighting text inside script, style, or already highlighted mark tags
+            if (index !== -1 && 
+                node.parentNode.nodeName !== 'MARK' && 
+                node.parentNode.nodeName !== 'SCRIPT' && 
+                node.parentNode.nodeName !== 'STYLE') {
+                nodesToReplace.push(node);
+            }
+        }
+        
+        nodesToReplace.forEach(node => {
+            const text = node.nodeValue;
+            const regex = new RegExp(`(${escapeRegExp(query)})`, 'gi');
+            const span = document.createElement("span");
+            span.innerHTML = text.replace(regex, '<mark class="search-highlight">$1</mark>');
+            
+            while (span.firstChild) {
+                node.parentNode.insertBefore(span.firstChild, node);
+            }
+            node.parentNode.removeChild(node);
+        });
+        
+        return temp.innerHTML;
+    }
+    
+    function escapeRegExp(string) {
+        return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    // Event listeners
+    brightnessSlider.addEventListener("input", (e) => {
+        updateBrightness(e.target.value);
+    });
     exportCsvBtn.addEventListener("click", exportToCSV);
 
-    // Load initial feed data
+    // Initialize state & load initial feed data
+    initBrightness();
     fetchReleaseNotes();
 });
