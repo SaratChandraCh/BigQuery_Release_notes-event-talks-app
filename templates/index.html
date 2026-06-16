@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="View and share BigQuery release notes and updates.">
+    <title>BigQuery Release Pulse</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="/static/style.css">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+    <!-- Background glow grids -->
+    <div class="radial-glow-1"></div>
+    <div class="radial-glow-2"></div>
+
+    <div class="app-container">
+        <!-- Header -->
+        <header class="main-header">
+            <div class="header-logo">
+                <div class="logo-icon">
+                    <i data-lucide="database" class="icon-pulse"></i>
+                </div>
+                <div>
+                    <h1>BigQuery Release Pulse</h1>
+                    <p class="subtitle">Real-time updates & community sharing</p>
+                </div>
+            </div>
+            <div class="header-actions">
+                <div id="sync-status" class="sync-status">
+                    <span class="status-indicator"></span>
+                    <span id="last-updated-text">Checking...</span>
+                </div>
+                <button id="refresh-btn" class="btn btn-primary" title="Refresh Release Notes">
+                    <i data-lucide="refresh-cw" id="refresh-icon"></i>
+                    <span>Refresh</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Stats Section -->
+        <section class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon-wrapper feat">
+                    <i data-lucide="sparkles"></i>
+                </div>
+                <div class="stat-info">
+                    <span class="stat-label">Features</span>
+                    <span id="count-feature" class="stat-value">0</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon-wrapper change">
+                    <i data-lucide="git-commit"></i>
+                </div>
+                <div class="stat-info">
+                    <span class="stat-label">Changes</span>
+                    <span id="count-change" class="stat-value">0</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon-wrapper issue">
+                    <i data-lucide="alert-circle"></i>
+                </div>
+                <div class="stat-info">
+                    <span class="stat-label">Issues</span>
+                    <span id="count-issue" class="stat-value">0</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon-wrapper other">
+                    <i data-lucide="archive"></i>
+                </div>
+                <div class="stat-info">
+                    <span class="stat-label">Total Updates</span>
+                    <span id="count-total" class="stat-value">0</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Controls section (Search & Filters) -->
+        <section class="controls-panel">
+            <div class="search-box-wrapper">
+                <i data-lucide="search" class="search-icon"></i>
+                <input type="text" id="search-input" placeholder="Search updates (e.g., Gemini, JDBC, Continuous)..." aria-label="Search updates">
+                <button id="clear-search-btn" class="clear-btn" style="display: none;" title="Clear Search">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <div class="filter-pills-wrapper">
+                <button class="filter-pill active" data-type="all">All Updates</button>
+                <button class="filter-pill" data-type="feature"><span class="dot feat"></span>Features</button>
+                <button class="filter-pill" data-type="change"><span class="dot change"></span>Changes</button>
+                <button class="filter-pill" data-type="issue"><span class="dot issue"></span>Issues</button>
+                <button class="filter-pill" data-type="deprecation"><span class="dot deprecation"></span>Deprecations</button>
+            </div>
+        </section>
+
+        <!-- Feed Loader / Spinner -->
+        <div id="loader" class="loader-container" style="display: none;">
+            <div class="spinner"></div>
+            <p>Fetching latest BigQuery release notes...</p>
+        </div>
+
+        <!-- Feed List -->
+        <main id="feed-container" class="feed-container">
+            <!-- Dynamically populated -->
+        </main>
+    </div>
+
+    <!-- Tweet Composer Modal -->
+    <div id="tweet-modal" class="modal-backdrop" style="display: none;">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Tweet Composer</h3>
+                <button id="close-modal-btn" class="close-btn"><i data-lucide="x"></i></button>
+            </div>
+            
+            <div class="modal-body">
+                <!-- Mock Tweet Card -->
+                <div class="mock-tweet-card">
+                    <div class="tweet-header">
+                        <div class="tweet-avatar">
+                            <i data-lucide="database"></i>
+                        </div>
+                        <div class="tweet-user-info">
+                            <span class="tweet-name">BigQuery Release Pulse</span>
+                            <span class="tweet-handle">@BigQueryPulse</span>
+                        </div>
+                        <div class="x-logo-badge">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+                            </svg>
+                        </div>
+                    </div>
+                    
+                    <div class="tweet-editor-container">
+                        <textarea id="tweet-textarea" placeholder="What's happening in BigQuery?" rows="5" maxlength="400"></textarea>
+                    </div>
+
+                    <div class="tweet-footer">
+                        <div class="tweet-counter-wrapper">
+                            <span id="char-counter">0</span>/280
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="modal-warning" id="modal-warning-msg" style="display: none;">
+                    <i data-lucide="alert-triangle"></i>
+                    <span>This text exceeds X's 280-character limit. It might be truncated on X.</span>
+                </div>
+            </div>
+            
+            <div class="modal-actions">
+                <button id="copy-text-btn" class="btn btn-secondary">
+                    <i data-lucide="copy"></i>
+                    <span>Copy Text</span>
+                </button>
+                <button id="post-tweet-btn" class="btn btn-x">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+                    </svg>
+                    <span>Post to X</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast" style="display: none;">
+        <i data-lucide="check-circle" class="toast-icon"></i>
+        <span id="toast-message">Copied to clipboard!</span>
+    </div>
+
+    <!-- Scroll to Top -->
+    <button id="scroll-top-btn" class="scroll-top-btn" title="Scroll to Top">
+        <i data-lucide="arrow-up"></i>
+    </button>
+
+    <script src="/static/script.js"></script>
+</body>
+</html>
