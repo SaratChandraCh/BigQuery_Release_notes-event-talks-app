@@ -610,10 +610,11 @@ body {
     border-top: 1px solid rgba(30, 41, 59, 0.4);
     padding-top: 1rem;
     margin-top: 0.5rem;
+    gap: 0.75rem;
 }
 
-/* Action button for sharing */
-.btn-tweet-action {
+/* Action buttons for card footer */
+.btn-tweet-action, .btn-copy-action {
     background-color: rgba(248, 250, 252, 0.05);
     border: 1px solid var(--card-border);
     color: var(--text-secondary);
@@ -636,7 +637,15 @@ body {
     transform: scale(1.02);
 }
 
-.btn-tweet-action svg {
+.btn-copy-action:hover {
+    background-color: var(--primary);
+    color: #0b0f19;
+    border-color: var(--primary);
+    transform: scale(1.02);
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.2);
+}
+
+.btn-tweet-action svg, .btn-copy-action svg, .btn-copy-action i {
     width: 12px;
     height: 12px;
 }

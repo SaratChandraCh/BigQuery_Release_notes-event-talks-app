@@ -7,6 +7,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // DOM Elements
     const feedContainer = document.getElementById("feed-container");
     const loader = document.getElementById("loader");
+    const exportCsvBtn = document.getElementById("export-csv-btn");
     const refreshBtn = document.getElementById("refresh-btn");
     const refreshIcon = document.getElementById("refresh-icon");
     const lastUpdatedText = document.getElementById("last-updated-text");
@@ -211,10 +212,30 @@ document.addEventListener("DOMContentLoaded", () => {
                     content.innerHTML = update.description;
                     card.appendChild(content);
 
-                    // Card Footer (Twitter Action)
+                    // Card Footer (Actions)
                     const footer = document.createElement("div");
                     footer.className = "update-card-footer";
                     
+                    // Copy to clipboard action
+                    const copyBtn = document.createElement("button");
+                    copyBtn.className = "btn-copy-action";
+                    copyBtn.innerHTML = `
+                        <i data-lucide="copy"></i>
+                        <span>Copy</span>
+                    `;
+                    copyBtn.addEventListener("click", async () => {
+                        const cleanText = htmlToPlainText(update.description);
+                        const formattedText = `BigQuery Release (${entry.date}) - [${update.type}]:\n${cleanText}`;
+                        try {
+                            await navigator.clipboard.writeText(formattedText);
+                            showToast("Copied update to clipboard!");
+                        } catch (err) {
+                            console.error("Failed to copy update text:", err);
+                            showToast("Could not copy. Please select manually.", "error");
+                        }
+                    });
+
+                    // Twitter share action
                     const tweetBtn = document.createElement("button");
                     tweetBtn.className = "btn-tweet-action";
                     tweetBtn.innerHTML = `
@@ -228,6 +249,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         openTweetComposer(entry, update);
                     });
                     
+                    footer.appendChild(copyBtn);
                     footer.appendChild(tweetBtn);
                     card.appendChild(footer);
                     dateGroup.appendChild(card);
@@ -418,6 +440,80 @@ document.addEventListener("DOMContentLoaded", () => {
             behavior: "smooth"
         });
     });
+
+    // Export currently visible release notes to CSV
+    function exportToCSV() {
+        const csvRows = [];
+        // Headers
+        csvRows.push(['Date', 'Type', 'Description', 'Link']);
+        
+        allEntries.forEach(entry => {
+            entry.updates.forEach(update => {
+                // Apply current category filter
+                let matchesFilter = true;
+                if (currentFilter !== "all") {
+                    const typeLower = update.type.toLowerCase();
+                    if (currentFilter === "feature" && !typeLower.includes("feature")) matchesFilter = false;
+                    else if (currentFilter === "change" && !typeLower.includes("change")) matchesFilter = false;
+                    else if (currentFilter === "issue" && !typeLower.includes("issue") && !typeLower.includes("fix")) matchesFilter = false;
+                    else if (currentFilter === "deprecation" && !typeLower.includes("deprecation")) matchesFilter = false;
+                }
+                
+                // Apply search filter
+                let matchesSearch = true;
+                if (searchQuery) {
+                    const query = searchQuery.toLowerCase();
+                    const typeMatches = update.type.toLowerCase().includes(query);
+                    const descMatches = update.description.toLowerCase().includes(query);
+                    const dateMatches = entry.date.toLowerCase().includes(query);
+                    matchesSearch = typeMatches || descMatches || dateMatches;
+                }
+                
+                if (matchesFilter && matchesSearch) {
+                    const cleanDesc = htmlToPlainText(update.description);
+                    // Escape double quotes inside values for CSV safety
+                    const escapedDate = entry.date.replace(/"/g, '""');
+                    const escapedType = update.type.replace(/"/g, '""');
+                    const escapedDesc = cleanDesc.replace(/"/g, '""');
+                    const escapedLink = entry.link.replace(/"/g, '""');
+                    
+                    csvRows.push([
+                        `"${escapedDate}"`,
+                        `"${escapedType}"`,
+                        `"${escapedDesc}"`,
+                        `"${escapedLink}"`
+                    ]);
+                }
+            });
+        });
+        
+        if (csvRows.length <= 1) {
+            showToast("No data to export", "warning");
+            return;
+        }
+        
+        // Build CSV string
+        const csvString = csvRows.map(row => row.join(",")).join("\n");
+        
+        // Trigger download using Blob to support special characters securely
+        const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        
+        const dateStr = new Date().toISOString().slice(0, 10);
+        link.setAttribute("download", `bigquery_releases_${dateStr}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        
+        // Clean up
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showToast("CSV file exported successfully!");
+    }
+
+    // Export CSV listener
+    exportCsvBtn.addEventListener("click", exportToCSV);
 
     // Load initial feed data
     fetchReleaseNotes();
